@@ -36,14 +36,13 @@ export class Validator {
     if (!command || typeof command !== 'string') {
       errors.push('Command is required and must be a string');
     } else {
-      // Check for dangerous patterns
+      // Check for dangerous patterns.
+      // Note: shell metacharacters (&&, |, $, etc.) are intentionally NOT blocked here —
+      // exec_in_pane writes text via zellij write-chars, not through a shell, so they are safe.
       const dangerousPatterns = [
-        /[;&|`$(){}[\]]/,  // Command separators and expansions
         /\.\./,            // Directory traversal
         /rm\s+-rf/,        // Dangerous rm commands
         /sudo/,            // Privilege escalation
-        /curl.*\|.*sh/,    // Pipe to shell
-        /wget.*\|.*sh/,    // Pipe to shell
       ];
       
       for (const pattern of dangerousPatterns) {

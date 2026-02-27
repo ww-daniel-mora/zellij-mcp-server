@@ -1213,15 +1213,21 @@ class ZellijMCPServer {
         if (!nameValidation.valid) {
             throw new ValidationError(`Invalid session name: ${nameValidation.errors.join(', ')}`);
         }
-        let command = `--session ${nameValidation.sanitized}`;
+        // Use attach --create-background with nohup to create a detached session without requiring a TTY.
+        // `zellij --session NAME` requires an interactive terminal to attach; --create-background does not.
+        // nohup + & ensures the process runs detached so execAsync can return without waiting.
+        const { execAsync } = await import('./utils/command.js');
+        let args = `attach --create-background ${nameValidation.sanitized}`;
         if (layout) {
             const layoutValidation = Validator.validateString(layout, 'layout', 128);
             if (!layoutValidation.valid) {
                 throw new ValidationError(`Invalid layout: ${layoutValidation.errors.join(', ')}`);
             }
-            command += ` --layout ${layoutValidation.sanitized}`;
+            args += ` --layout ${layoutValidation.sanitized}`;
         }
-        const result = await this.execZellij(command);
+        await execAsync(`nohup zellij ${args} >/dev/null 2>&1 &`);
+        // Give the session a moment to initialize before returning
+        await new Promise(resolve => setTimeout(resolve, 500));
         cache.delete('sessions_list');
         return {
             content: [{
